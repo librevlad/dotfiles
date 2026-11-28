@@ -137,8 +137,14 @@ def start_detached(*args):
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def zebar_fresh(expected):
-    """Kill Zebar, wait until it is really gone, start one instance and wait for its bars. True if they came up."""
+def monitors_now():
+    """Monitors Windows shows right now (SM_CMONITORS): Zebar's monitorSelection "all" puts a bar on each."""
+    return max(1, ctypes.windll.user32.GetSystemMetrics(80))
+
+
+def zebar_fresh():
+    """Kill Zebar, wait until it is really gone, start one instance and wait for a bar on every monitor (counted at
+    check time: a monitor may come or go meanwhile). True if they came up."""
     run("taskkill", "/IM", "zebar.exe", "/F")
     for _ in range(40):  # a second zebar.exe only hands its arguments to the running one and exits
         if not zebar_alive():
@@ -147,7 +153,7 @@ def zebar_fresh(expected):
     start_detached()
     for _ in range(30):
         time.sleep(0.5)
-        if len(zebar_bars()) >= expected:
+        if len(zebar_bars()) >= monitors_now():
             return True
     return False
 
@@ -164,21 +170,20 @@ def open_startup_widgets():
             start_detached("start-widget-preset", "--pack", c["pack"], "--widget-name", c["widget"], "--preset", c["preset"])
 
 
-def restart_zebar(expected=1):
+def restart_zebar():
     """Zebar keeps its bar windows after a monitor change but may leave them blank: start it afresh, and make sure
     there is a bar on every monitor afterwards."""
     if not os.path.exists(ZEBAR):
         log("zebar: not found, skipped")
         return
-    expected = max(1, expected)
     for attempt in (1, 2):
-        if zebar_fresh(expected):
-            log(f"zebar: restarted, bars {len(zebar_bars())}/{expected}" + (" (second try)" if attempt == 2 else ""))
+        if zebar_fresh():
+            log(f"zebar: restarted, bars {len(zebar_bars())}/{monitors_now()}" + (" (second try)" if attempt == 2 else ""))
             return
     if not zebar_bars():
         open_startup_widgets()
         time.sleep(5)
-    log(f"zebar: restarted, but bars {len(zebar_bars())}/{expected}")
+    log(f"zebar: restarted, but bars {len(zebar_bars())}/{monitors_now()}")
 
 
 def main():
@@ -191,25 +196,25 @@ def main():
     sub = subprocess.Popen([G, "sub", "-e", "monitor_added", "monitor_removed", "monitor_updated"],
                            stdout=subprocess.PIPE, text=True, encoding="utf-8", creationflags=NOWIN)
     timer = None
-    quiet_until = [0.0]
 
     def pass_():
         # One pass at a time: a timer cannot be cancelled once it has fired, and events keep coming while a pass is
-        # busy (monitors settling, our own reload). A pass that waited here sees the signature the previous one left
-        # and does nothing unless the monitors changed again.
+        # busy (monitors settling, our own reload). A pass that waited here compares with the signature the previous
+        # pass ACTED ON, so a monitor that came or went during that pass gets its own pass.
         with PASS_LOCK:
-            # monitor_updated also fires without any real change (sleeping monitors: every ~30 s): act only when
-            # the set of monitors or their geometry changed
+            # monitor_updated also fires without any real change (sleeping monitors: every ~30 s, and our own reload,
+            # workspace moves and Zebar restart): act only when the set of monitors or their geometry changed
             sig = monitor_signature()
             if sig is not None and sig == last_sig[0]:
                 return
             relocate()
-            restart_zebar(len(sig or ()))
-            last_sig[0] = monitor_signature()
-            quiet_until[0] = time.time() + 5  # our own workspace moves must not trigger another pass
+            restart_zebar()
+            last_sig[0] = sig  # not a fresh read: a change during this pass must stay visible to the next one
 
     for line in sub.stdout:  # one JSON line per event; several arrive together when a monitor is plugged in
-        if '"eventType":"monitor_' not in line or time.time() < quiet_until[0]:
+        # No quiet period after a pass: the signature check already makes our own events cheap no-ops, and a quiet
+        # period only dropped real changes that came right after a pass (review 28.11.2026)
+        if '"eventType":"monitor_' not in line:
             continue
         if timer:
             timer.cancel()
