@@ -71,7 +71,8 @@ UNMIN = os.path.join(HOME, ".glzr", "glazewm", "unminimize.py")        # minimiz
 kb(f'shell-exec {PYW} {UNMIN}', 'lwin+oem_minus')                         # like i3 $mod+minus scratchpad show
 kb('close', 'lwin+c')                                                  # $mod+c kill
 kb('shell-exec ' + FLOW, 'lwin+s')                                     # $mod+s exec rofi -show run
-kb('shell-exec rundll32.exe user32.dll,LockWorkStation', 'lwin+t')     # $mod+t lock.sh
+# No $mod+t lock: owner 28.11.2026, "блокировка по Win+T не нужна". Win+Z/Win+Shift+Z/Win+Ctrl+Z belong to
+# ~/Scripts/HideWindow-WinZ.ahk (AutoHotkey, hide/show the active window), so GlazeWM must not bind them.
 for d, k, arrow in dirs:
     kb(f'focus --direction {d}', f'lwin+{k}', f'lwin+{arrow}')        # Win+L is the Windows lock: arrows as backup
 for d, k, arrow in dirs:
