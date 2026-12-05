@@ -13,6 +13,12 @@ DEFAULT = {
     "config/bash/provision.sh": ".config/provision/bash.sh",
 }
 
+def linked(path: Path):
+    try:
+        return path.is_symlink() or bool(getattr(path.lstat(),"st_file_attributes",0)&0x400)
+    except FileNotFoundError:
+        return False
+
 def install(home: Path, apply: bool, i3: bool = False):
     home = home.resolve(strict=True)
     files = dict(DEFAULT)
@@ -20,16 +26,9 @@ def install(home: Path, apply: bool, i3: bool = False):
         files["config/i3/config"] = ".config/i3/config"
     for source, relative in files.items():
         dest = home / relative
-        # Never follow existing links or write outside the user's home.
-        for parent in [dest, *dest.parents]:
-            if parent == home:
-                break
-            if parent.is_symlink():
-                print(f"SKIP linked path: {relative}")
-                break
-        else:
-            raise RuntimeError("Invalid home")
-        if any(x.is_symlink() for x in [dest, *dest.parents] if x != home and home in x.parents):
+        # Never follow symlinks, Windows junctions or reparse points.
+        if any(linked(x) for x in [dest,*dest.parents] if x != home and home in x.parents):
+            print(f"SKIP linked path: {relative}")
             continue
         content = (ROOT / source).read_bytes()
         if dest.exists():

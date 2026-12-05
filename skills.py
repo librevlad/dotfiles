@@ -6,7 +6,9 @@ ROOTS=(".claude/skills",".codex/skills",".agents/skills",".gemini/skills")
 DOCS={".md",".txt"}
 # Copy documentation only; scripts/dependencies remain in original repositories.
 EXCLUDED={"node_modules","vendor","dist","build","cache","logs","sessions","history",".system",".git","tests","test-results"}
-def linked(p):return p.is_symlink() or getattr(p,"is_junction",lambda:False)()
+def linked(p):
+    try:return p.is_symlink() or bool(getattr(p.lstat(),"st_file_attributes",0)&0x400)
+    except FileNotFoundError:return False
 def valid(rel):
     p=PurePosixPath(rel)
     return not p.is_absolute() and ".." not in p.parts and "\\" not in rel and ":" not in rel and any(rel.startswith(root+"/") for root in ROOTS) and len(p.parts)>=4 and all(not x.startswith(".") and x.lower() not in EXCLUDED for x in p.parts[2:]) and p.suffix.lower() in DOCS
