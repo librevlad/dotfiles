@@ -1,21 +1,18 @@
 ---
-- hosts: localhost
+- name: Apply personal configuration (packages are managed by provision)
+  hosts: localhost
   connection: local
-  become: true
-
-  pre_tasks:
-    - name: Install requirements
-      delegate_to: localhost
-      ansible.builtin.command: ansible-galaxy install -r roles/linux-desktop/requirements.yml
-    # Other tasks that you run BEFORE the roles
-
-  roles:
-    - linux-base
-    - linux-desktop
-
-      #  - name: add ansible-pull cron job
-      #cron:
-      #name: ansible auto-provision
-      #user: velociraptor
-      #minute: "*/10"
-    #job: ansible-pull -o -U https://github.com/librevlad/dotfiles.git
+  become: false
+  gather_facts: false
+  tasks:
+    - name: Apply non-destructive user defaults
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_playbook_python }}"
+          - "{{ playbook_dir }}/install.py"
+          - "{{ '--plan' if ansible_check_mode else '--apply' }}"
+      register: provision
+      check_mode: false
+      changed_when: "'CREATE ' in provision.stdout"
+    - ansible.builtin.debug:
+        var: provision.stdout_lines
