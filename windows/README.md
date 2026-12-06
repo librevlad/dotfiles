@@ -21,8 +21,10 @@ Look: gaps 20, Windows 11 rounded corners with the system window shadows (i3 had
 Tabs (i3 `layout tabbed`, Win+W): stock GlazeWM has none. `C:\work\glazewm`, branch `tabs` = GlazeWM 3.10.1 + the
 accordion layout of glzr-io/glazewm PR #1410 (closed unmerged; the open follow-up is PR #1459), with no padding =
 tabs, titles in the Zebar bar (click = that window). `glazewm\tabs-build.ps1` installs it into `~\.glzr\glazewm-tabs` and restarts GlazeWM on it
-(`-Stock` = back); `gen_config.py` adds Win+W only when that build is installed. It is unsigned: no UIAccess,
-elevated windows are not tiled.
+(`-Stock` = back), putting every window back on its workspace; `gen_config.py` adds Win+W only when that build is
+installed. It is unsigned: no UIAccess, elevated windows are not tiled. Two fixes of ours on top: stock 3.10.1 leaves
+the windows of hidden workspaces cloaked (invisible, and skipped by the next GlazeWM) when it exits; the build uncloaks
+them on exit, and `glazewm-uncloak.exe <hwnd>...` (built with it) shows windows a stock GlazeWM left so.
 
 Differences from i3: Win+L is the Windows lock (focus right is also Win+Right), Win+Space switches
 the keyboard layout, no i3 `assign`: every window opens on the workspace you are on (tying apps to workspaces made
