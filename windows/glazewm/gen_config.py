@@ -10,6 +10,10 @@ ZEBAR = HOME + r"\scoop\apps\zebar\current\zebar.exe"
 PYW = HOME + r"\AppData\Local\Programs\Python\Python313\pythonw.exe"
 WATCH = os.path.join(HOME, ".glzr", "glazewm", "monitor_watch.py")  # keeps workspaces on their i3 outputs
 OUT = os.path.join(HOME, ".glzr", "glazewm", "config.yaml")
+# GlazeWM with tabs (glzr-io/glazewm PR #1410 "accordion", closed unmerged, on top of 3.10.1; built from C:\work\glazewm,
+# branch tabs). The open follow-up of that PR is #1459.
+# Stock GlazeWM rejects its config keys, so they are written only when that build is installed here.
+TABS = os.path.exists(os.path.join(HOME, ".glzr", "glazewm-tabs", "glazewm.exe"))
 
 main = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0']   # i3: " 1 " .. " 0 " (browser, ide, term, music, chat, files, 7..9, ten)
 side = {'q': 'L1', 'a': 'L2', 'e': 'R1', 'd': 'R2'}         # i3: left / right monitor workspaces
@@ -80,6 +84,11 @@ for d, k, arrow in dirs:
 kb('set-tiling-direction horizontal', 'lwin+b')                        # split h
 kb('set-tiling-direction vertical', 'lwin+v')                          # split v
 kb('toggle-tiling-direction', 'lwin+y')                                # layout toggle split
+if TABS:
+    # $mod+w layout tabbed: the windows of the focused container become tabs (horizontal accordion, no padding:
+    # each one takes the whole space, the focused one on top; Win+H/L switch tabs, titles in the Zebar bar).
+    # Win+W again = back to tiles. With split v first (Win+V) it is i3 "stacking".
+    kb('toggle-tiling-layout', 'lwin+w')
 kb('toggle-fullscreen', 'lwin+f')
 kb('toggle-floating --centered', 'lwin+shift+space')
 for d in main:
@@ -168,6 +177,10 @@ cfg = {
     'binding_modes': [{'name': 'resize', 'keybindings': resize}],
     'keybindings': L,
 }
+if TABS:
+    cfg['gaps']['accordion_padding'] = '0px'   # tabs, not AeroSpace accordion with the neighbours' edges showing
+
+
 class NoAliasDumper(yaml.SafeDumper):
     """Plain YAML for GlazeWM: no &anchors / *aliases for shared dicts."""
     def ignore_aliases(self, data):
@@ -177,9 +190,10 @@ class NoAliasDumper(yaml.SafeDumper):
 head = """# GlazeWM = ~/dotfiles/roles/linux-desktop/files/i3/config on Windows (generated 22.11.2026 by ~/.glzr/glazewm/gen_config.py; edit that and re-run).
 # $mod = Win. Workspaces: 1..0 (Win+digit), L1 L2 (Win+Q/A), R1 R2 (Win+E/D), TV1..TV0 (Win+Alt+digit).
 # Differences from i3: Win+L is the Windows lock and cannot be taken -> focus right is also Win+Right;
-# arrows added for focus/move; no tabbed layout (Win+W); no drag with floating_modifier.
+# arrows added for focus/move; no drag with floating_modifier.
 # Win+Space stays the keyboard layout switch. Reload after edits: Win+Shift+C.
-"""
+""" + ("# Win+W = tabs (GlazeWM build with tabs in ~/.glzr/glazewm-tabs).\n" if TABS
+       else "# No tabbed layout (Win+W): stock GlazeWM has none; see C:\\work\\glazewm, branch tabs.\n")
 io.open(OUT, 'w', encoding='utf-8', newline='\n').write(
     head + yaml.dump(cfg, Dumper=NoAliasDumper, allow_unicode=True, sort_keys=False, width=200))
 d = yaml.safe_load(io.open(OUT, encoding='utf-8'))

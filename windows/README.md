@@ -6,7 +6,8 @@ The same habits on Windows (Excel keeps it there): `pwsh -File windows\setup.ps1
 |---|---|
 | GlazeWM = i3 (`$mod` = Win, h/j/k/l, workspaces 1..0 on the primary monitor, L1/L2 on the left one, R1/R2 on the right one, TV1..0, resize mode; `monitor_watch.py` re-binds them when monitors are plugged in or out) | `glazewm/gen_config.py` (encodes `roles/linux-desktop/files/i3/config`) |
 | Zebar bar = i3bar colours, `CPU / RAM / battery / dd.mm.yyyy HH:mm:ss`, plus what the taskbar gave: tray icons (clicks as on the taskbar), volume (wheel / click = mute), Wi-Fi (click = network list), now playing (click = pause), date click = notifications, CPU/RAM click = Task Manager (red above 85%) | `zebar/i3bar` |
-| Flow Launcher (Win+S) and CopyQ (Win+Shift+V) in the i3bar colours | `flow-launcher/i3bar.xaml`, `copyq/i3bar.ini` |
+| Flow Launcher (Win+S) = rofi `combi-modi: window,run`: open windows first (Enter goes to the window on its workspace instead of starting the app again), then the Start menu and everything in PATH (scoop shims, `~\.local\bin`); typing starts in the English layout (yours comes back on close), a query typed in the wrong layout anyway (`ыгидшеу`) gets a line `sublite` (Enter searches that); `> command` = PowerShell 7, not elevated | `flow-launcher/configure.ps1`, plugin `flow-launcher/plugins/Rofi` |
+| Flow Launcher and CopyQ (Win+Shift+V) in the i3bar colours | `flow-launcher/i3bar.xaml`, `copyq/i3bar.ini` |
 | AltSnap: Win + left mouse drags a window, Win + right mouse resizes it (i3 `floating_modifier`) | `setup.ps1` (`Hotkeys=5B 5C`) |
 | PowerShell 7: starship (fish colours), zoxide, fzf Ctrl+R/T, the fish functions (ga gs gc gl push nah c up down k rf n pa ...) | `powershell/`, `starship.toml` |
 | Windows Terminal: Terminator palette, Fira Code | `terminal/scheme.json` |
@@ -17,7 +18,13 @@ The same habits on Windows (Excel keeps it there): `pwsh -File windows\setup.ps1
 
 Look: gaps 20, Windows 11 rounded corners with the system window shadows (i3 had square ones).
 
-Differences from i3: Win+L is the Windows lock (focus right is also Win+Right), no tabbed layout, Win+Space switches
+Tabs (i3 `layout tabbed`, Win+W): stock GlazeWM has none. `C:\work\glazewm`, branch `tabs` = GlazeWM 3.10.1 + the
+accordion layout of glzr-io/glazewm PR #1410 (closed unmerged; the open follow-up is PR #1459), with no padding =
+tabs, titles in the Zebar bar (click = that window). `glazewm\tabs-build.ps1` installs it into `~\.glzr\glazewm-tabs` and restarts GlazeWM on it
+(`-Stock` = back); `gen_config.py` adds Win+W only when that build is installed. It is unsigned: no UIAccess,
+elevated windows are not tiled.
+
+Differences from i3: Win+L is the Windows lock (focus right is also Win+Right), Win+Space switches
 the keyboard layout, no i3 `assign`: every window opens on the workspace you are on (tying apps to workspaces made
 some of them seem to vanish). Extras not in i3: Win+Shift+V clipboard history (CopyQ); standard Windows dialogs are
 left alone (moving them between monitors of different scale cut them off). Win+Alt+E = File Explorer (Win+E is

@@ -1,0 +1,12 @@
+{
+  "ID": "6f1d3b2a8c4e4f0e9a51c7d2b8e4a913",
+  "ActionKeyword": "*",
+  "Name": "Rofi - окна и раскладка",
+  "Description": "rofi combi window,run: открытые окна GlazeWM (Enter — перейти), запрос не в той раскладке",
+  "Author": "dotfiles",
+  "Version": "1.0.0",
+  "Language": "python",
+  "Website": "https://github.com/librevlad/dotfiles",
+  "IcoPath": "icon.png",
+  "ExecuteFileName": "main.py"
+}
