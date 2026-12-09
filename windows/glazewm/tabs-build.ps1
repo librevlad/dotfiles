@@ -3,6 +3,7 @@
 #   the open follow-up is PR #1459);
 #   plus fixes of ours on top: GlazeWM uncloaks windows on exit; glazewm-uncloak.exe (wm-watcher package); Win+W also
 #   sends workspace_updated, so Zebar 3.3.1 (which does not know tiling_layout_changed) redraws the tab strip at once;
+#   a minimized window restored into non-maximized fullscreen is un-minimized (stock leaves it minimized, invisible);
 #   cargo build --release -p wm -p wm-cli -p wm-watcher   (rust-toolchain.toml asks for nightly; rustup installs it)
 #   pwsh -File windows\glazewm\tabs-build.ps1            -> install it into ~\.glzr\glazewm-tabs and restart GlazeWM on it
 #   pwsh -File windows\glazewm\tabs-build.ps1 -Stock     -> back to scoop's GlazeWM

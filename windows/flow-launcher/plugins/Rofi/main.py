@@ -1,6 +1,6 @@
 # Flow Launcher plugin = rofi "combi-modi: window,run" (the run half is Flow's Program plugin with the PATH source on).
 # Shows the windows GlazeWM manages (title, app, workspace); Enter focuses the window on its workspace,
-# so an open app is switched to instead of being started again. A query typed in the wrong keyboard layout
+# restoring it if it is minimized, so an open app is switched to instead of being started again. A query typed in the wrong keyboard layout
 # ("ыгидшеу", "сркщьу") also matches, and one extra line offers the same query in the other layout.
 # JSON-RPC v1: Flow runs `python main.py '{"method": ..., "parameters": [...]}'` and reads JSON from stdout.
 import ctypes
@@ -107,14 +107,17 @@ def query(text):
                 *(score(other, x) - 5 for x in (title, proc, hay) if other and other != text))
         if text and s <= 0:
             continue
+        state = (w.get("state") or {}).get("type") or ""
         results.append({
             "Title": title or proc,
-            "SubTitle": f"окно · {proc} · стол {ws}" + (" · сейчас в фокусе" if w.get("hasFocus") else ""),
+            "SubTitle": f"окно · {proc} · стол {ws}" + (" · свёрнуто" if state == "minimized" else "")
+                        + (" · сейчас в фокусе" if w.get("hasFocus") else ""),
             "IcoPath": exe_path(w.get("handle") or 0) or ICON,
             # a real match goes above programs (an open app is switched to, not started again);
             # letters-in-order matches stay below them, so short queries are not flooded with windows
             "Score": 300 + s if s >= 75 and len(text) > 1 else s,
-            "JsonRPCAction": {"method": "focus", "parameters": [w["id"]], "dontHideAfterAction": False},
+            "JsonRPCAction": {"method": "focus", "parameters": [w["id"], state, w.get("handle") or 0],
+                              "dontHideAfterAction": False},
         })
     # "ыгидшеу" -> "sublite": only when the flipped text looks like a word (",kjryjn" from "блокнот" does not),
     # low score: an intended Cyrillic query keeps its own results on top
@@ -131,9 +134,18 @@ def query(text):
     return results
 
 
-def focus(container_id):
-    subprocess.run([GLAZEWM, "command", "focus", "--container-id", container_id],
-                   capture_output=True, timeout=5, creationflags=CREATE_NO_WINDOW)
+def focus(container_id, state="", hwnd=0):
+    """Switch to the window: a minimized one is restored first (GlazeWM's focus alone leaves it minimized)."""
+    def run(*args):
+        subprocess.run([GLAZEWM, *args], capture_output=True, timeout=5, creationflags=CREATE_NO_WINDOW)
+
+    if state == "minimized":
+        run("command", "--id", container_id, "toggle-minimized")
+    elif hwnd and ctypes.windll.user32.IsIconic(wintypes.HWND(hwnd)):
+        # GlazeWM thinks it is shown while Windows keeps it minimized (stock 3.10.1 does that to a window
+        # restored into non-maximized fullscreen): restore it natively
+        ctypes.windll.user32.ShowWindow(wintypes.HWND(hwnd), 9)  # SW_RESTORE
+    run("command", "focus", "--container-id", container_id)
 
 
 def main():
@@ -142,7 +154,7 @@ def main():
     if method == "query":
         out = {"result": query(params[0] if params else "")}
     elif method == "focus":
-        focus(params[0])
+        focus(*params[:3])
         out = {"result": []}
     else:
         out = {"result": []}

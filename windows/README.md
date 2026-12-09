@@ -27,7 +27,10 @@ ours on top: stock 3.10.1 leaves the windows of hidden workspaces cloaked (invis
 when it exits; the build uncloaks them on exit, and `glazewm-uncloak.exe <hwnd>...` (built with it) shows windows a
 stock GlazeWM left so. Zebar 3.3.1 does not know the build's `tiling_layout_changed` event and re-reads the
 workspaces only on events it knows, so the bar kept the old layout until the next focus change; the build also sends
-`workspace_updated` on Win+W. The tab strip shows tiled windows only: minimized ones are not tabs.
+`workspace_updated` on Win+W. The tab strip shows tiled windows only: minimized ones are not tabs. Stock 3.10.1 also
+restores a minimized window whose previous state was fullscreen (Win+F, `maximized: false`) into "fullscreen" while
+Windows keeps it minimized: invisible, and Win+- skips it; the build restores it. Picking a minimized window in Flow
+restores it (the Rofi plugin), which GlazeWM's focus alone does not.
 
 Differences from i3: Win+L is the Windows lock (focus right is also Win+Right), Win+Space switches
 the keyboard layout, no i3 `assign`: every window opens on the workspace you are on (tying apps to workspaces made
