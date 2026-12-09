@@ -1,19 +1,24 @@
 # Switch between stock GlazeWM (scoop) and the build with tabs (i3 "layout tabbed" = Win+W).
 # The build: C:\work\glazewm, branch tabs = v3.10.1 + glzr-io/glazewm PR #1410 (accordion layout, closed unmerged;
 #   the open follow-up is PR #1459);
-#   plus two fixes of ours on top: GlazeWM uncloaks windows on exit, and glazewm-uncloak.exe (wm-watcher package);
+#   plus fixes of ours on top: GlazeWM uncloaks windows on exit; glazewm-uncloak.exe (wm-watcher package); Win+W also
+#   sends workspace_updated, so Zebar 3.3.1 (which does not know tiling_layout_changed) redraws the tab strip at once;
 #   cargo build --release -p wm -p wm-cli -p wm-watcher   (rust-toolchain.toml asks for nightly; rustup installs it)
 #   pwsh -File windows\glazewm\tabs-build.ps1            -> install it into ~\.glzr\glazewm-tabs and restart GlazeWM on it
 #   pwsh -File windows\glazewm\tabs-build.ps1 -Stock     -> back to scoop's GlazeWM
 # Restarting GlazeWM gathers the open windows onto the current workspace (GlazeWM forgets where they were);
-# this script notes where each window was and moves it back (the split inside a workspace is not kept).
+# this script notes where each window was and moves it back, with each workspace's tabs (Win+W) on or off
+# (splits inside a workspace are not kept).
 # The build is unsigned, so it runs without UIAccess: elevated windows (Task Manager, admin consoles) are not tiled.
 param([switch]$Stock, [string]$Build = 'C:\work\glazewm\target\release')
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
 $dst = "$HOME\.glzr\glazewm-tabs"
 $stockExe = "$HOME\scoop\apps\glazewm\current\glazewm.exe"
-$cli = "$HOME\scoop\apps\glazewm\current\cli\glazewm.exe"     # talks to whichever GlazeWM is running
+# Either CLI talks to whichever GlazeWM is running, but the stock one re-serializes replies with its own types and
+# drops `tilingLayout`, so the build's CLI goes first.
+function Get-Cli { @("$dst\cli\glazewm.exe", "$HOME\scoop\apps\glazewm\current\cli\glazewm.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1 }
+$cli = Get-Cli
 $pyw = "$HOME\AppData\Local\Programs\Python\Python313\python.exe"
 
 # Which workspace each window is on (by window handle: GlazeWM's container ids change on restart), and the focused one.
@@ -25,8 +30,10 @@ function Get-Windows($node, $ws) {
 function Get-Layout {
     try { $r = & $cli query workspaces 2>$null | ConvertFrom-Json } catch { return }
     if (-not $r.success) { return }
+    $wss = @{}; foreach ($w in $r.data.workspaces) { $wss[$w.name] = [pscustomobject]@{ Id = $w.id; Layout = $w.tilingLayout } }
     @{ Focused = ($r.data.workspaces | Where-Object hasFocus | Select-Object -First 1).name
-       Windows = @($r.data.workspaces | ForEach-Object { Get-Windows $_ $_.name }) }
+       Windows = @($r.data.workspaces | ForEach-Object { Get-Windows $_ $_.name })
+       Workspaces = $wss }      # Layout: tiles / accordion (Win+W) in the tabs build, empty in stock GlazeWM
 }
 
 # The window manager itself, not `glazewm.exe` CLI clients such as monitor_watch.py's `sub`.
@@ -63,6 +70,7 @@ if ($Stock) {
     Copy-Item "$Build\glazewm-cli.exe" "$dst\cli\glazewm.exe" -Force
     $exe = "$dst\glazewm.exe"
 }
+$cli = Get-Cli
 
 # 3. Config: gen_config.py writes the tab keys only when ~\.glzr\glazewm-tabs\glazewm.exe exists;
 #    the bar with the tab strip comes along (GlazeWM restarts Zebar on start).
@@ -94,6 +102,12 @@ if ($before -and $before.Windows.Count) {
         foreach ($w in $before.Windows) {
             $n = $now[$w.Handle]
             if ($n -and $n.Ws -ne $w.Ws) { & $cli command --id $n.Id move --workspace $w.Ws | Out-Null; $moved++ }
+        }
+        # Tabs (Win+W) of each workspace back on, when both GlazeWMs know layouts (nested splits are not kept).
+        $wsNow = (Get-Layout).Workspaces
+        foreach ($name in $before.Workspaces.Keys) {
+            $was = $before.Workspaces[$name].Layout; $t = $wsNow[$name]
+            if ($was -and $t -and $t.Layout -and $t.Layout -ne $was) { & $cli command --id $t.Id set-tiling-layout $was | Out-Null }
         }
         # toggle_workspace_on_refocus: focusing the workspace you are on would jump away, so only when it differs
         $cur = (Get-Layout).Focused
