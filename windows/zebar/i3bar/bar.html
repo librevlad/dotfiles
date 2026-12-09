@@ -25,11 +25,14 @@
       #mode { display: none; border: 1px solid var(--urgent-border); background: var(--urgent-bg);
         color: var(--urgent-text); padding: 0 10px; height: 100%; align-items: center; }
       #title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--active-text); }
-      /* i3 tabbed: one tab per window of the focused tabbed container (GlazeWM build with tabs) */
-      #title.tabs { display: flex; height: 100%; gap: 2px; }
-      .tab { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 0 10px; cursor: pointer;
-        display: flex; align-items: center; border: 1px solid var(--bg); color: var(--inactive-text); }
-      .tab.active { border-color: var(--focused-border); background: var(--focused-bg); color: var(--focused-text); }
+      /* i3 tabbed: one tab per window of the focused tabbed container (GlazeWM build with tabs). Colours of the i3
+         title bars (client.focused / client.unfocused: border #404040, text #ffffff / #888888, indicator #336699);
+         the focused tab also gets the indicator colour, or it would not stand out on the bar. */
+      #title.tabs { display: flex; height: 100%; gap: 3px; padding: 2px 0; }
+      .tab { flex: 1 1 0; min-width: 0; padding: 0 10px; cursor: pointer; line-height: 26px;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        border: 1px solid #404040; background: var(--bg); color: #888888; }
+      .tab.active { border-color: #336699; background: #3a4150; color: #ffffff; box-shadow: inset 0 -3px #336699; }
       #media { max-width: 28vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--active-text); cursor: pointer; }
       #tray { display: flex; align-items: center; gap: 6px; }
       #tray img { width: 18px; height: 18px; cursor: pointer; image-rendering: auto; }
