@@ -35,7 +35,9 @@ Copy-To "$here\zebar\i3bar" "$HOME\.glzr\zebar\i3bar"
 Set-Content -LiteralPath "$HOME\.glzr\zebar\settings.json" -Encoding utf8 -Value '{ "startupConfigs": [ { "pack": "i3bar", "widget": "bar", "preset": "default" } ] }'
 $ws = New-Object -ComObject WScript.Shell
 $lnk = $ws.CreateShortcut((Join-Path ([Environment]::GetFolderPath('Startup')) 'GlazeWM.lnk'))
-$lnk.TargetPath = "$HOME\scoop\apps\glazewm\current\glazewm.exe"; $lnk.WorkingDirectory = "$HOME\scoop\apps\glazewm\current"; $lnk.Save()
+$gwm = "$HOME\.glzr\glazewm-tabs"                        # the build with tabs, if installed (glazewm\tabs-build.ps1)
+if (-not (Test-Path "$gwm\glazewm.exe")) { $gwm = "$HOME\scoop\apps\glazewm\current" }
+$lnk.TargetPath = "$gwm\glazewm.exe"; $lnk.WorkingDirectory = $gwm; $lnk.Save()
 $lnk = $ws.CreateShortcut((Join-Path ([Environment]::GetFolderPath('Startup')) 'no-start-menu.lnk'))
 $lnk.TargetPath = "$HOME\scoop\apps\autohotkey\current\v2\AutoHotkey64.exe"
 $lnk.Arguments = "`"$HOME\.glzr\glazewm\no-start-menu.ahk`""; $lnk.WorkingDirectory = "$HOME\.glzr\glazewm"; $lnk.Save()
@@ -56,16 +58,8 @@ if (Test-Path $cq) {
     & $cq loadTheme "$HOME\scoop\persist\copyq\config\copyq\themes\i3bar.ini" 2>$null
 }
 
-# Flow Launcher (Win+S): i3bar colours, Fira Code. It rewrites Settings.json on exit, so it is closed first
-Copy-To "$here\flow-launcher\i3bar.xaml" "$HOME\scoop\persist\flow-launcher\UserData\Themes\i3bar.xaml"
-$fs = "$HOME\scoop\persist\flow-launcher\UserData\Settings\Settings.json"
-if (Test-Path $fs) {
-    Get-Process Flow.Launcher -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Seconds 1
-    $j = Get-Content $fs -Raw -Encoding UTF8 | ConvertFrom-Json
-    $j.Theme = 'i3bar'; $j.ColorScheme = 'Dark'
-    foreach ($k in 'QueryBoxFont', 'ResultFont', 'ResultSubFont') { $j.$k = 'FiraCode Nerd Font' }
-    [IO.File]::WriteAllText($fs, ($j | ConvertTo-Json -Depth 50), (New-Object Text.UTF8Encoding($false)))
-}
+# Flow Launcher (Win+S) like rofi: i3bar colours, Fira Code, English layout while typing, open windows, PATH programs
+& "$here\flow-launcher\configure.ps1"
 
 # AltSnap: Win + left mouse drags a window, Win + right mouse resizes it (i3 floating_modifier)
 $as = "$HOME\scoop\persist\altsnap\AltSnap.ini"

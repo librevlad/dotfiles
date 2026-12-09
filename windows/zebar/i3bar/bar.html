@@ -25,6 +25,14 @@
       #mode { display: none; border: 1px solid var(--urgent-border); background: var(--urgent-bg);
         color: var(--urgent-text); padding: 0 10px; height: 100%; align-items: center; }
       #title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--active-text); }
+      /* i3 tabbed: one tab per window of the focused tabbed container (GlazeWM build with tabs). Colours of the i3
+         title bars (client.focused / client.unfocused: border #404040, text #ffffff / #888888, indicator #336699);
+         the focused tab also gets the indicator colour, or it would not stand out on the bar. */
+      #title.tabs { display: flex; height: 100%; gap: 3px; padding: 2px 0; }
+      .tab { flex: 1 1 0; min-width: 0; padding: 0 10px; cursor: pointer; line-height: 26px;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        border: 1px solid #404040; background: var(--bg); color: #888888; }
+      .tab.active { border-color: #336699; background: #3a4150; color: #ffffff; box-shadow: inset 0 -3px #336699; }
       #media { max-width: 28vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--active-text); cursor: pointer; }
       #tray { display: flex; align-items: center; gap: 6px; }
       #tray img { width: 18px; height: 18px; cursor: pointer; image-rendering: auto; }
@@ -74,7 +82,46 @@
         const modes = wm.bindingModes.map(m => m.displayName ?? m.name);
         $('mode').style.display = modes.length ? 'flex' : 'none';
         $('mode').textContent = modes.join(' ');
-        $('title').textContent = wm.focusedContainer?.title ?? '';
+        const tabs = tabsOf(wm);
+        $('title').classList.toggle('tabs', !!tabs);
+        if (tabs) {
+          $('title').innerHTML = tabs.map(t =>
+            `<span class="tab ${t.active ? 'active' : ''}" data-id="${esc(t.id)}" title="${esc(t.title)}">${esc(t.title)}</span>`).join('');
+        } else {
+          $('title').textContent = wm.focusedContainer?.title ?? '';
+        }
+      }
+
+      // Tabs: GlazeWM build with tabs (C:\work\glazewm, branch tabs) puts `tilingLayout: 'accordion'` on containers.
+      // Stock GlazeWM has no such field, so the bar shows the window title as before.
+      function parentOf(node, id) {
+        for (const c of node.children ?? []) {
+          if (c.id === id) return node;
+          const p = parentOf(c, id);
+          if (p) return p;
+        }
+        return null;
+      }
+      function windowOf(node) {       // the window a tab stands for: the most recently focused one inside it
+        if (node.type === 'window') return node;
+        const kids = node.children ?? [];
+        const next = kids.find(k => k.id === (node.childFocusOrder ?? [])[0]) ?? kids[0];
+        return next ? windowOf(next) : null;
+      }
+      function tabsOf(wm) {
+        const f = wm.focusedContainer, ws = wm.focusedWorkspace;
+        if (!f || !ws || f.type !== 'window') return null;
+        let id = f.id, p;
+        while ((p = parentOf(ws, id))) {   // the nearest tabbed container above the focused window
+          if (p.tilingLayout === 'accordion') {
+            return (p.children ?? [])
+              .filter(c => c.type === 'split' || (c.type === 'window' && c.state?.type === 'tiling'))
+              .map(c => { const w = windowOf(c); return w && { id: w.id, title: w.title || w.processName || '?', active: c.id === id }; })
+              .filter(Boolean);
+          }
+          id = p.id;
+        }
+        return null;
       }
 
       function renderMedia(o) {
@@ -127,6 +174,10 @@
       $('workspaces').addEventListener('click', e => {
         const ws = e.target.closest('.ws')?.dataset.ws;
         if (ws) providers.outputMap.glazewm?.runCommand(`focus --workspace ${ws}`);
+      });
+      $('title').addEventListener('click', e => {
+        const id = e.target.closest('.tab')?.dataset.id;
+        if (id) providers.outputMap.glazewm?.runCommand(`focus --container-id ${id}`);
       });
       $('media').addEventListener('click', () => providers.outputMap.media?.togglePlayPause());
 

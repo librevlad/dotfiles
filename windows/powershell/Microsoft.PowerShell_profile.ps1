@@ -81,6 +81,24 @@ function rf { Remove-Item -Recurse -Force @args }                             # 
 function fvi { $f = fzf; if ($f) { vim $f } }
 function upd { scoop update; scoop update --all; winget upgrade --all --silent --accept-package-agreements --accept-source-agreements }
 
-# prompt and smart cd (z <part of a path>, zi = interactive)
-if (Get-Command starship -ErrorAction SilentlyContinue) { Invoke-Expression (& starship init powershell | Out-String) }
-if (Get-Command zoxide -ErrorAction SilentlyContinue) { Invoke-Expression (& zoxide init powershell | Out-String) }
+# prompt and smart cd (z <part of a path>, zi = interactive).
+# Their init scripts are cached in %LOCALAPPDATA%\pwsh-init and rebuilt when the program changes: on a loaded laptop
+# every program start takes 1-2 s, and `starship init` alone starts starship twice (28.11.2026: 12 s of a 18 s start).
+function Get-InitScript([string]$Name, [string[]]$InitArgs) {
+    $exe = Join-Path $HOME "scoop\apps\$Name\current\$Name.exe"     # past the Scoop shim, which stays the same on updates
+    if (-not (Test-Path -LiteralPath $exe)) { $exe = (Get-Command $Name -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source }
+    if (-not $exe) { return }
+    $item = Get-Item -LiteralPath $exe
+    $stamp = "# $exe $($item.Length) $($item.LastWriteTimeUtc.Ticks) $InitArgs"
+    $cache = Join-Path $env:LOCALAPPDATA "pwsh-init\$Name.ps1"
+    if (-not (Test-Path -LiteralPath $cache) -or (Get-Content -LiteralPath $cache -TotalCount 1) -ne $stamp) {
+        $text = & $exe @InitArgs | Out-String
+        if ($LASTEXITCODE -ne 0 -or -not $text.Trim()) { return }
+        New-Item -ItemType Directory -Force -Path (Split-Path $cache) | Out-Null
+        Set-Content -LiteralPath $cache -Value "$stamp`n$text" -Encoding utf8
+    }
+    $cache
+}
+$init = Get-InitScript starship 'init', 'powershell', '--print-full-init'; if ($init) { . $init }
+$init = Get-InitScript zoxide 'init', 'powershell'; if ($init) { . $init }
+Remove-Variable init
